@@ -12,18 +12,46 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 
+import os
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load variables from the project-root .env file (DATABASE_URL, SECRET_KEY, ...)
+# Uses python-dotenv when available; otherwise falls back to a tiny built-in
+# parser so DATABASE_URL is still loaded (e.g. in a venv that has not run
+# `pip install -r requirements.txt` yet) instead of silently using SQLite.
+def _load_env_file(path):
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(path)
+        return
+    except ImportError:
+        pass
+    if path.exists():
+        for line in path.read_text(encoding='utf-8-sig').splitlines():
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, value = line.split('=', 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env_file(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-!d*pf=vxw-t97ur(dlh6no0(b0!0q&&a$xa907t^-99oh6_593'
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-!d*pf=vxw-t97ur(dlh6no0(b0!0q&&a$xa907t^-99oh6_593',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
 
 
 # কোন কোন ডোমেন এই ব্যাকএন্ড অ্যাক্সেস করতে পারবে
@@ -105,18 +133,16 @@ GOOGLE_CLIENT_ID = os.environ.get(
     '319373078569-e4g1lprci9svolk06q017u72lavuvbd9.apps.googleusercontent.com',
 )
 
-# DATABASES কনফিগারেশন (SQLite + PostgreSQL Hybrid)
-if os.environ.get('RENDER'):
-    # Render-এর linked PostgreSQL service-এর DATABASE_URL ব্যবহার করো।
-    database_url = os.environ.get('DATABASE_URL')
-    if not database_url:
-        raise RuntimeError('DATABASE_URL is required when running on Render.')
+# DATABASES কনফিগারেশন (Neon PostgreSQL / Render / SQLite Hybrid)
+database_url = os.environ.get('DATABASE_URL')
+if database_url:
+    # Convert dialect like postgresql+psycopg to standard postgresql if needed or parse directly
+    if database_url.startswith('postgresql+psycopg://'):
+        database_url = database_url.replace('postgresql+psycopg://', 'postgresql://', 1)
     DATABASES = {
         'default': dj_database_url.parse(database_url, conn_max_age=600, ssl_require=True)
     }
 else:
-    # আপনার লোকাল পিসিতে আগের মতোই সহজ SQLite চলবে (যাতে লোকাল কাজ ব্যাহত না হয়)
-
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',

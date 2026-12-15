@@ -22,7 +22,7 @@ class UserProfile(models.Model):
     vendor_status = models.CharField(max_length=15, choices=VENDOR_STATUS_CHOICES, default='NONE')
     
     # অতিরিক্ত তথ্যাদি
-    phone_number = models.CharField(max_length=15, blank=True, null=True)
+    phone_number = models.CharField(max_length=20, blank=True, null=True)
     address = models.TextField(blank=True, null=True)
     shop_name = models.CharField(max_length=100, blank=True, null=True)
 
